@@ -14,7 +14,7 @@ Plain HTML, CSS and JavaScript. No build step, no CDN, no analytics, no network 
 The interface asks for **control** access because it changes the recorder's talkgroup and radio-name data. Users see a warning before installing.
 
 - From a folder: on the recorder's **Interfaces** page choose **Add a folder…** and pick the `interface/` folder, then set this interface's access to control. Or run `trunk-pro --ui ./interface` for one session.
-- From GitHub: `trunk-pro interface install <owner>/<repo>` installs with listen access only; raise it to control on the Interfaces page. Without control the page shows a banner and every field is read-only.
+- From GitHub: `trunk-pro interface install cofire719/trp-interface-talkgroup-editor` installs with listen access only; raise it to control on the Interfaces page. Without control the page shows a banner and every field is read-only.
 
 ## Tests
 
