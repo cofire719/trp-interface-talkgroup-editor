@@ -1,0 +1,5 @@
+.DS_Store
+*.swp
+test/__pycache__/
+test/screenshot*.png
+dist/

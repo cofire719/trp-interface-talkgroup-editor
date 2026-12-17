@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talkgroup and Unit Editor</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Talkgroup &amp; Unit Editor</h1>
+  <label class="sys">System
+    <select id="system"></select>
+  </label>
+  <span id="conn" class="chip">connecting…</span>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="talkgroups" aria-selected="true">Talkgroups <span id="n-tg" class="count"></span></button>
+  <button role="tab" data-tab="unknown" aria-selected="false">Heard, not in file <span id="n-unk" class="count"></span></button>
+  <button role="tab" data-tab="units" aria-selected="false">Radios <span id="n-un" class="count"></span></button>
+  <button role="tab" data-tab="import" aria-selected="false">Import / export</button>
+</nav>
+
+<main>
+  <section id="tab-talkgroups" class="panel">
+    <div class="bar">
+      <input id="tg-filter" type="search" placeholder="Filter by number, name, tag, category" aria-label="Filter talkgroups">
+      <label class="inline"><input id="tg-changed" type="checkbox"> Unsaved only</label>
+    </div>
+    <div class="scroll"><table id="tg-table"></table></div>
+    <p id="tg-more" class="muted" hidden></p>
+  </section>
+
+  <section id="tab-unknown" class="panel" hidden>
+    <p class="muted">Talkgroups the recorder reported as first seen since this page opened that are not in the file. Add them with a name, or add them as ignored to stop recording them.</p>
+    <div class="bar">
+      <button id="unk-add">Add selected</button>
+      <button id="unk-ignore">Add selected as ignored</button>
+      <button id="unk-clear" class="ghost">Clear list</button>
+    </div>
+    <div class="scroll"><table id="unk-table"></table></div>
+  </section>
+
+  <section id="tab-units" class="panel" hidden>
+    <div class="bar">
+      <input id="un-filter" type="search" placeholder="Filter by radio ID or name" aria-label="Filter radios">
+      <input id="un-new-id" placeholder="Radio ID (or 0x…)" size="14" aria-label="New radio ID">
+      <input id="un-new-name" placeholder="Name" aria-label="New radio name">
+      <button id="un-add">Name radio</button>
+    </div>
+    <p class="muted">Rows with a name are this system's own radio names. Rows without one are radios heard with an on-air alias.</p>
+    <div class="scroll"><table id="un-table"></table></div>
+    <p id="un-more" class="muted" hidden></p>
+  </section>
+
+  <section id="tab-import" class="panel" hidden>
+    <h2>Talkgroups CSV</h2>
+    <div class="bar">
+      <input id="csv-file" type="file" accept=".csv,.txt,text/csv,text/plain">
+      <button id="csv-export" class="ghost">Download current as CSV</button>
+    </div>
+    <textarea id="csv-text" rows="6" placeholder="…or paste a talkgroups CSV here (RadioReference export, or Trunk Recorder's older headerless form)"></textarea>
+    <div class="bar"><button id="csv-preview">Preview changes</button></div>
+    <div id="csv-result"></div>
+
+    <h2>Radio names</h2>
+    <p class="muted">One <code>ID,name</code> per line. An ID can be decimal, <code>0x</code> hex, or a <code>/regex/</code> (the name may use <code>$1</code>). First match wins.</p>
+    <textarea id="un-text" rows="6" placeholder="1234,Engine 1&#10;0x1C13,Chief&#10;/^1(\d{3})$/,Station $1"></textarea>
+    <div class="bar">
+      <button id="un-load" class="ghost">Load current</button>
+      <button id="un-replace">Replace this system's radio names</button>
+    </div>
+  </section>
+</main>
+
+<footer id="dirty" class="dirty-bar" hidden>
+  <span id="dirty-text"></span>
+  <button id="dirty-apply">Apply</button>
+  <button id="dirty-discard" class="ghost">Discard</button>
+</footer>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="./logic.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
