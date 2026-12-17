@@ -183,8 +183,27 @@
     return rows.map((r) => `${r.unit},${r.name}`).join('\n') + (rows.length ? '\n' : '');
   }
 
+  // Which service a Tag belongs to, for the row's colour rail. Anything not recognised is "other".
+  function serviceOf(tag) {
+    const t = String(tag == null ? '' : tag).trim().toLowerCase();
+    if (/^law\b/.test(t)) return 'law';
+    if (/^fire\b/.test(t)) return 'fire';
+    if (/^(ems|hospital|medic)/.test(t)) return 'ems';
+    if (/^corrections?\b/.test(t)) return 'corrections';
+    if (/^public works\b/.test(t)) return 'works';
+    if (/^(interop|multi)/.test(t)) return 'multi';
+    if (/^emergency ops\b/.test(t)) return 'ops';
+    return 'other';
+  }
+
+  // A talkgroup number in hex, the way radio programmers usually write it.
+  function hex(n) {
+    const v = Number(n);
+    return Number.isInteger(v) && v >= 0 ? '0x' + v.toString(16).toUpperCase() : '';
+  }
+
   const api = { FIELDS, defaults, detectSeparator, parseDelimited, parseTalkgroupCsv, diffTalkgroups,
-    mergeTalkgroups, talkgroupsToCsv, normalizeUnit, parseUnitLines, unitsToText };
+    mergeTalkgroups, talkgroupsToCsv, normalizeUnit, parseUnitLines, unitsToText, serviceOf, hex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TGLogic = api;
 })(typeof self !== 'undefined' ? self : this);

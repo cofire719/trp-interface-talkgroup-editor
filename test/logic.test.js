@@ -91,4 +91,20 @@ t('unit lines, including a regex containing a comma', () => {
   assert.deepEqual(bad, [5, 6]);
 });
 
+t('service of a tag, for the colour rail', () => {
+  const s = L.serviceOf;
+  assert.deepEqual(['Law Dispatch', 'Law Tac', 'Law Talk'].map(s), ['law', 'law', 'law']);
+  assert.deepEqual(['Fire-Tac', 'Fire Dispatch', 'Fire-Talk'].map(s), ['fire', 'fire', 'fire']);
+  assert.deepEqual(['EMS-Tac', 'EMS Dispatch', 'Hospital'].map(s), ['ems', 'ems', 'ems']);
+  assert.deepEqual(['Interop', 'Multi-Tac', 'Multi-Dispatch'].map(s), ['multi', 'multi', 'multi']);
+  assert.equal(s('Corrections'), 'corrections'); assert.equal(s('Public Works'), 'works'); assert.equal(s('Emergency Ops'), 'ops');
+  assert.deepEqual(['Schools', 'Utilities', '', null, undefined, 'Lawn Care'].map(s), ['other', 'other', 'other', 'other', 'other', 'other']);
+  assert.equal(s('  law tac '), 'law');
+});
+
+t('hex form of a talkgroup number', () => {
+  assert.equal(L.hex(4271), '0x10AF'); assert.equal(L.hex(0), '0x0'); assert.equal(L.hex('255'), '0xFF');
+  assert.equal(L.hex(-1), ''); assert.equal(L.hex('abc'), ''); assert.equal(L.hex(1.5), '');
+});
+
 console.log(`${n} tests passed`);

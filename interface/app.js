@@ -8,6 +8,9 @@ import { TrunkClient } from '/api/client.js';
   const rec = new TrunkClient();
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (s) => document.querySelector(s);
+  const fmt = (n) => Number(n).toLocaleString();
+  // A talkgroup or radio number with its hex form beside it.
+  const numCell = (v) => `<td class="num"><span class="n">${esc(v)}</span> <span class="hex">${esc(/^\d+$/.test(String(v)) ? L.hex(v) : '')}</span></td>`;
   const PAGE = 500;
   const TG_FIELDS = ['alphaTag', 'description', 'tag', 'category'];
 
@@ -130,7 +133,7 @@ import { TrunkClient } from '/api/client.js';
 
   function renderTalkgroups() {
     const all = rows();
-    $('#n-tg').textContent = all.length ? `(${all.length})` : '';
+    $('#n-tg').textContent = all.length ? fmt(all.length) : '';
     S.index = new Map(all.map((r) => [Number(r.number), r]));
     const list = tgView();
     const shown = list.slice(0, S.tgLimit);
@@ -142,14 +145,19 @@ import { TrunkClient } from '/api/client.js';
     const body = shown.map((r) => {
       const e = ed[r.number];
       const ig = e && 'ignore' in e ? e.ignore : !!r.ignore;
-      return `<tr data-n="${r.number}"${e ? ' class="dirty"' : ''}>` +
-        `<td class="num">${esc(r.number)}</td><td class="mono">${esc(r.mode)}</td>` +
-        TG_FIELDS.map((f) => `<td>${inp(r, f, e)}</td>`).join('') +
+      const svc = L.serviceOf(e && 'tag' in e ? e.tag : r.tag);
+      const cls = [e ? 'dirty' : '', ig ? 'ign' : ''].filter(Boolean).join(' ');
+      const enc = /e/i.test(String(r.mode || ''));
+      const cell = (f) => (f === 'tag' ? `<td class="tagcell"><i class="dot" aria-hidden="true"></i>${inp(r, f, e)}</td>` : `<td>${inp(r, f, e)}</td>`);
+      return `<tr data-n="${r.number}" data-svc="${svc}"${cls ? ` class="${cls}"` : ''}>` +
+        numCell(r.number) + `<td><span class="mode${enc ? ' enc' : ''}"${enc ? ' title="Encrypted, or partly encrypted"' : ''}>${esc(r.mode)}</span></td>` +
+        TG_FIELDS.map(cell).join('') +
         `<td><input type="checkbox" data-f="ignore" aria-label="Ignore ${esc(r.number)}"${ig ? ' checked' : ''}${dis}></td></tr>`;
     }).join('');
     setHtml($('#tg-table'), `<thead><tr>${th('number', 'TG')}${th('mode', 'Mode')}${th('alphaTag', 'Alpha tag')}` +
       `${th('description', 'Description')}${th('tag', 'Tag')}${th('category', 'Category')}${th('ignore', 'Ignore')}</tr></thead>` +
       `<tbody>${body || `<tr><td colspan="7" class="muted">${all.length ? 'No talkgroups match.' : 'No talkgroups in this system\'s file yet.'}</td></tr>`}</tbody>`);
+    $('#tg-count').textContent = list.length === all.length ? '' : `${fmt(list.length)} of ${fmt(all.length)}`;
     const more = $('#tg-more');
     more.hidden = list.length <= shown.length;
     setHtml(more, `Showing ${shown.length} of ${list.length}. <a href="#" id="tg-show-more">Show ${Math.min(PAGE, list.length - shown.length)} more</a>`);
@@ -169,12 +177,12 @@ import { TrunkClient } from '/api/client.js';
   // ---------- heard, not in file ----------
   function renderUnknown() {
     S.unknown = S.unknown.filter((u) => !rows(u.system).some((r) => Number(r.number) === u.number));
-    $('#n-unk').textContent = S.unknown.length ? `(${S.unknown.length})` : '';
+    $('#n-unk').textContent = S.unknown.length ? fmt(S.unknown.length) : '';
     const dis = canWrite() ? '' : ' disabled';
     $('#unk-add').disabled = $('#unk-ignore').disabled = !canWrite();
     const body = S.unknown.map((u, i) =>
       `<tr data-i="${i}"><td><input type="checkbox" data-f="picked" aria-label="Select ${esc(u.number)}"${u.picked ? ' checked' : ''}></td>` +
-      `<td>${esc(u.system)}</td><td class="num">${esc(u.number)}</td><td class="muted">${esc(u.alpha)}</td>` +
+      `<td>${esc(u.system)}</td>${numCell(u.number)}<td class="muted">${esc(u.alpha)}</td>` +
       `<td><input type="text" data-f="name" value="${esc(u.name)}" placeholder="Alpha tag"${dis}></td></tr>`).join('');
     setHtml($('#unk-table'), '<thead><tr><th></th><th>System</th><th>TG</th><th>Heard as</th><th>Name to save</th></tr></thead>' +
       `<tbody>${body || '<tr><td colspan="5" class="muted">Nothing yet. New talkgroups appear here as the recorder hears them.</td></tr>'}</tbody>`);
@@ -212,13 +220,13 @@ import { TrunkClient } from '/api/client.js';
   function renderUnits() {
     const list = unitRows();
     const named = own().length;
-    $('#n-un').textContent = named ? `(${named} named)` : '';
+    $('#n-un').textContent = named ? `${fmt(named)} named` : '';
     const ed = S.unEdits[S.system] || {};
     const dis = canWrite() ? '' : ' disabled';
     const shown = list.slice(0, S.unLimit);
     const body = shown.map((r) => {
       const e = r.unit in ed;
-      return `<tr data-u="${esc(r.unit)}"${e ? ' class="dirty"' : ''}><td class="mono">${esc(r.unit)}</td>` +
+      return `<tr data-u="${esc(r.unit)}"${e ? ' class="dirty"' : ''}>${numCell(r.unit)}` +
         `<td><input type="text" data-f="name" value="${esc(e ? ed[r.unit] : r.name)}" placeholder="(no name)"${dis}></td>` +
         `<td class="muted">${esc(r.alias)}</td></tr>`;
     }).join('');
@@ -323,6 +331,8 @@ import { TrunkClient } from '/api/client.js';
     if (!el || !tr) return;
     stageTg(Number(tr.dataset.n), el.dataset.f, el.type === 'checkbox' ? el.checked : el.value);
     tr.classList.toggle('dirty', !!(S.tgEdits[S.system] || {})[tr.dataset.n]);
+    if (el.dataset.f === 'tag') tr.dataset.svc = L.serviceOf(el.value);
+    if (el.dataset.f === 'ignore') tr.classList.toggle('ign', el.checked);
     renderDirty();
   };
   $('#tg-table').addEventListener('input', onTg);

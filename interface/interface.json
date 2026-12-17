@@ -1,7 +1,7 @@
 {
   "id": "talkgroup-editor",
   "name": "Talkgroup and Unit Editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Edit talkgroups and radio names in the browser: inline edits, CSV import with a diff, and a queue of talkgroups heard that are not in your file.",
   "api": 1,
   "license": "MIT",
@@ -10,7 +10,7 @@
   "screenshots": [
     {
       "path": "screenshots/talkgroups.png",
-      "caption": "Filter and browse a system's talkgroups"
+      "caption": "Rows are colour-coded by service, with the hex ID beside each talkgroup"
     },
     {
       "path": "screenshots/editing.png",
