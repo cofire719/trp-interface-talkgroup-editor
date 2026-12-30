@@ -24,6 +24,9 @@ import { TrunkClient } from '/api/client.js';
     unEdits: {},   // system -> unit(string) -> name
     unknown: [],   // { system, number, alpha, name, picked }
     ownNames: {},  // system -> [{ unit, name }]
+    sel: {},       // system -> Set of selected talkgroup numbers
+    problem: 'all', // which group the "Show" menu is on
+    sets: null,    // problem groups for the current system
     preview: null,
     pending: false,
     pointerDown: false,
@@ -39,6 +42,26 @@ import { TrunkClient } from '/api/client.js';
     return (rec.talkgroupRows && rec.talkgroupRows[sys]) || [];
   };
   const own = (sys = S.system) => S.ownNames[sys] || [];
+  const selSet = (sys = S.system) => (S.sel[sys] = S.sel[sys] || new Set());
+  const LABELS = { alphaTag: 'Alpha tag', description: 'Description', tag: 'Tag', category: 'Category' };
+  const PROBLEMS = [
+    ['all', 'Show: all'], ['noAlpha', 'No alpha tag'], ['noTag', 'No tag'], ['noCategory', 'No category'],
+    ['duplicate', 'Duplicate alpha tag'], ['encrypted', 'Encrypted'], ['ignored', 'Ignored'],
+  ];
+  // The selected numbers that are still in this system's file, ascending.
+  const selected = () => { const set = selSet(); const keep = [...set].filter((n) => S.index.has(n)); if (keep.length !== set.size) S.sel[S.system] = new Set(keep); return keep.sort((a, b) => a - b); };
+
+  // Copies text to the clipboard. The recorder's page is often plain http on a LAN, where navigator.clipboard is unavailable, so fall back to a hidden textarea.
+  async function copyText(text) {
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* fall back */ }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
 
   function systems() {
     const set = new Set();
@@ -117,7 +140,10 @@ import { TrunkClient } from '/api/client.js';
     const q = $('#tg-filter').value.trim().toLowerCase();
     const onlyChanged = $('#tg-changed').checked;
     const ed = S.tgEdits[S.system] || {};
+    S.sets = L.problemSets(rows());
+    const group = S.problem !== 'all' ? S.sets[S.problem] : null;
     let list = rows().filter((r) => {
+      if (group && !group.has(Number(r.number))) return false;
       if (onlyChanged && !ed[r.number]) return false;
       if (!q) return true;
       return [r.number, r.alphaTag, r.description, r.tag, r.category].some((v) => String(v ?? '').toLowerCase().includes(q));
@@ -139,6 +165,7 @@ import { TrunkClient } from '/api/client.js';
     const shown = list.slice(0, S.tgLimit);
     const ed = S.tgEdits[S.system] || {};
     const dis = canWrite() ? '' : ' disabled';
+    const picked = selSet();
     const arrow = (k) => (S.sort.key === k ? (S.sort.dir > 0 ? ' ▲' : ' ▼') : '');
     const th = (k, label) => `<th data-k="${k}">${label}${arrow(k)}</th>`;
     const inp = (r, f, e) => `<input type="text" data-f="${f}" value="${esc(e && f in e ? e[f] : r[f])}"${dis}>`;
@@ -146,21 +173,46 @@ import { TrunkClient } from '/api/client.js';
       const e = ed[r.number];
       const ig = e && 'ignore' in e ? e.ignore : !!r.ignore;
       const svc = L.serviceOf(e && 'tag' in e ? e.tag : r.tag);
-      const cls = [e ? 'dirty' : '', ig ? 'ign' : ''].filter(Boolean).join(' ');
-      const enc = /e/i.test(String(r.mode || ''));
-      const cell = (f) => (f === 'tag' ? `<td class="tagcell"><i class="dot" aria-hidden="true"></i>${inp(r, f, e)}</td>` : `<td>${inp(r, f, e)}</td>`);
+      const isSel = picked.has(Number(r.number));
+      const cls = [e ? 'dirty' : '', ig ? 'ign' : '', isSel ? 'sel' : ''].filter(Boolean).join(' ');
+      const enc = L.isEncrypted(r.mode);
+      const cell = (f) => (f === 'tag' ? `<td class="tagcell" data-label="${LABELS[f]}"><i class="dot" aria-hidden="true"></i>${inp(r, f, e)}</td>` : `<td data-label="${LABELS[f]}">${inp(r, f, e)}</td>`);
       return `<tr data-n="${r.number}" data-svc="${svc}"${cls ? ` class="${cls}"` : ''}>` +
-        numCell(r.number) + `<td><span class="mode${enc ? ' enc' : ''}"${enc ? ' title="Encrypted, or partly encrypted"' : ''}>${esc(r.mode)}</span></td>` +
+        `<td class="selcell"><input type="checkbox" data-f="sel" aria-label="Select ${esc(r.number)}"${isSel ? ' checked' : ''}></td>` +
+        numCell(r.number) + `<td class="modecell"><span class="mode${enc ? ' enc' : ''}"${enc ? ' title="Encrypted, or partly encrypted"' : ''}>${esc(r.mode)}</span></td>` +
         TG_FIELDS.map(cell).join('') +
-        `<td><input type="checkbox" data-f="ignore" aria-label="Ignore ${esc(r.number)}"${ig ? ' checked' : ''}${dis}></td></tr>`;
+        `<td class="igncell" data-label="Ignore"><input type="checkbox" data-f="ignore" aria-label="Ignore ${esc(r.number)}"${ig ? ' checked' : ''}${dis}></td></tr>`;
     }).join('');
-    setHtml($('#tg-table'), `<thead><tr>${th('number', 'TG')}${th('mode', 'Mode')}${th('alphaTag', 'Alpha tag')}` +
+    setHtml($('#tg-table'), `<thead><tr><th class="selcell"></th>${th('number', 'TG')}${th('mode', 'Mode')}${th('alphaTag', 'Alpha tag')}` +
       `${th('description', 'Description')}${th('tag', 'Tag')}${th('category', 'Category')}${th('ignore', 'Ignore')}</tr></thead>` +
-      `<tbody>${body || `<tr><td colspan="7" class="muted">${all.length ? 'No talkgroups match.' : 'No talkgroups in this system\'s file yet.'}</td></tr>`}</tbody>`);
+      `<tbody>${body || `<tr><td colspan="8" class="muted">${all.length ? 'No talkgroups match.' : 'No talkgroups in this system\'s file yet.'}</td></tr>`}</tbody>`);
     $('#tg-count').textContent = list.length === all.length ? '' : `${fmt(list.length)} of ${fmt(all.length)}`;
+    // the "Show" menu, with how many talkgroups are in each group
+    const psel = $('#tg-problem');
+    const popts = PROBLEMS.map(([k, label]) => `<option value="${k}"${k === S.problem ? ' selected' : ''}>${esc(k === 'all' ? `${label} (${fmt(all.length)})` : `${label} (${fmt(S.sets[k].size)})`)}</option>`).join('');
+    if (psel.dataset.sig !== popts) { psel.innerHTML = popts; psel.dataset.sig = popts; }
+    psel.value = S.problem;
+    const sv = `${S.sort.key}:${S.sort.dir}`;
+    const ssel = $('#tg-sort');
+    if ([...ssel.options].some((o) => o.value === sv)) ssel.value = sv;
+    renderBulk(list);
     const more = $('#tg-more');
     more.hidden = list.length <= shown.length;
     setHtml(more, `Showing ${shown.length} of ${list.length}. <a href="#" id="tg-show-more">Show ${Math.min(PAGE, list.length - shown.length)} more</a>`);
+  }
+
+  // The select-all box and the bulk bar. `list` is every talkgroup the filters match (not only the rows drawn).
+  function renderBulk(list = tgView()) {
+    const set = selSet();
+    const n = selected().length;
+    const all = list.length > 0 && list.every((r) => set.has(Number(r.number)));
+    const box = $('#tg-selall');
+    box.checked = all;
+    box.indeterminate = !all && list.some((r) => set.has(Number(r.number)));
+    $('#tg-selall-text').textContent = `Select all ${fmt(list.length)} matching`;
+    $('#bulk').hidden = n === 0;
+    $('#bulk-n').textContent = `${fmt(n)} selected`;
+    $('#bulk-stage').disabled = !canWrite();
   }
 
   function stageTg(number, field, value) {
@@ -265,9 +317,9 @@ import { TrunkClient } from '/api/client.js';
       '<button id="csv-replace" class="ghost"' + (canWrite() ? '' : ' disabled') + '>Replace everything with the file</button></div>');
   }
 
-  function download(name, text) {
+  function download(name, text, type = 'text/csv') {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+    a.href = URL.createObjectURL(new Blob([text], { type }));
     a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -317,6 +369,36 @@ import { TrunkClient } from '/api/client.js';
   document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
   $('#tg-filter').addEventListener('input', () => { S.tgLimit = PAGE; renderTalkgroups(); });
   $('#tg-changed').addEventListener('change', () => renderTalkgroups());
+  $('#tg-problem').addEventListener('change', (e) => { S.problem = e.target.value; S.tgLimit = PAGE; renderTalkgroups(); });
+  $('#tg-sort').addEventListener('change', (e) => { const [key, dir] = e.target.value.split(':'); S.sort = { key, dir: Number(dir) }; renderTalkgroups(); });
+  $('#tg-selall').addEventListener('change', (e) => {
+    const set = selSet();
+    for (const r of tgView()) { if (e.target.checked) set.add(Number(r.number)); else set.delete(Number(r.number)); }
+    renderTalkgroups();
+  });
+  $('#bulk-clear').addEventListener('click', () => { S.sel[S.system] = new Set(); renderTalkgroups(); });
+  $('#bulk-copy').addEventListener('click', async () => {
+    const ids = selected();
+    if (!ids.length) return;
+    const text = L.idList(ids);
+    if (await copyText(text)) toast(`Copied ${fmt(ids.length)} talkgroup ID${ids.length === 1 ? '' : 's'}.`);
+    else toast(`Could not copy automatically. The IDs: ${text}`, true);
+  });
+  $('#bulk-stage').addEventListener('click', () => {
+    if (!canWrite()) return toast('No control access.', true);
+    const ids = selected();
+    const tag = $('#bulk-tag').value.trim(), cat = $('#bulk-cat').value.trim(), ign = $('#bulk-ignore').value;
+    if (!ids.length) return;
+    if (!tag && !cat && !ign) return toast('Enter a tag or a category, or choose an ignore option, first.', true);
+    for (const n of ids) {
+      if (tag) stageTg(n, 'tag', tag);
+      if (cat) stageTg(n, 'category', cat);
+      if (ign) stageTg(n, 'ignore', ign === 'on');
+    }
+    $('#bulk-tag').value = ''; $('#bulk-cat').value = ''; $('#bulk-ignore').value = '';
+    toast(`Staged changes for ${fmt(ids.length)} talkgroup${ids.length === 1 ? '' : 's'}. Press Apply to send them.`);
+    render(true);
+  });
   $('#un-filter').addEventListener('input', () => { S.unLimit = PAGE; renderUnits(); });
 
   $('#tg-table').addEventListener('click', (e) => {
@@ -329,6 +411,13 @@ import { TrunkClient } from '/api/client.js';
     const el = e.target.closest('[data-f]');
     const tr = e.target.closest('tr[data-n]');
     if (!el || !tr) return;
+    if (el.dataset.f === 'sel') {
+      const set = selSet(); const n = Number(tr.dataset.n);
+      if (el.checked) set.add(n); else set.delete(n);
+      tr.classList.toggle('sel', el.checked);
+      renderBulk();
+      return;
+    }
     stageTg(Number(tr.dataset.n), el.dataset.f, el.type === 'checkbox' ? el.checked : el.value);
     tr.classList.toggle('dirty', !!(S.tgEdits[S.system] || {})[tr.dataset.n]);
     if (el.dataset.f === 'tag') tr.dataset.svc = L.serviceOf(el.value);
@@ -401,7 +490,8 @@ import { TrunkClient } from '/api/client.js';
       toast(`Sent ${p.diff.added.length} new and ${p.diff.changed.length} changed talkgroups.`);
       S.preview = null; render(true);
     } else if (e.target.id === 'csv-replace') {
-      if (!confirm(`Replace all ${rows().length} talkgroups in "${S.system}" with the ${p.rows.length} in the file? Talkgroups not in the file will be removed.`)) return;
+      if (!confirm(`Replace all ${rows().length} talkgroups in "${S.system}" with the ${p.rows.length} in the file? Talkgroups not in the file will be removed.\n\nA backup of the current list will download first.`)) return;
+      download(`${S.system}.talkgroups.backup-${L.stamp(new Date())}.csv`, L.talkgroupsToCsv(rows()));
       rec.setTalkgroups(S.system, p.rows);
       toast(`Replaced with ${p.rows.length} talkgroups.`);
       S.preview = null; render(true);
@@ -414,7 +504,8 @@ import { TrunkClient } from '/api/client.js';
     if (!canWrite()) return toast('No control access.', true);
     const { rows: list, bad } = L.parseUnitLines($('#un-text').value);
     if (bad.length) return toast(`Fix line${bad.length === 1 ? '' : 's'} ${bad.slice(0, 8).join(', ')}: need "ID,name" with a decimal, 0x hex or /regex/ ID.`, true);
-    if (!confirm(`Replace the ${own().length} radio names for "${S.system}" with these ${list.length}?`)) return;
+    if (!confirm(`Replace the ${own().length} radio names for "${S.system}" with these ${list.length}?${own().length ? '\n\nA backup of the current names will download first.' : ''}`)) return;
+    if (own().length) download(`${S.system}.radio-names.backup-${L.stamp(new Date())}.txt`, L.unitsToText(own()), 'text/plain');
     rec.setUnitNames(S.system, list.map((r) => ({ unit: r.unit, name: r.name })));
     toast(`Sent ${list.length} radio names.`);
   });

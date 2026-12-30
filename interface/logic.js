@@ -202,8 +202,43 @@
     return Number.isInteger(v) && v >= 0 ? '0x' + v.toString(16).toUpperCase() : '';
   }
 
+  // Encrypted, or partly encrypted: the mode letters include E.
+  const isEncrypted = (mode) => /e/i.test(String(mode == null ? '' : mode));
+
+  // Talkgroup numbers as one list to paste into another setting: sorted, no repeats, "4364, 4294" style.
+  function idList(numbers) {
+    const set = new Set();
+    for (const n of numbers) { if (n == null || n === '' || typeof n === 'boolean') continue; const v = Number(n); if (Number.isInteger(v) && v >= 0) set.add(v); }
+    return [...set].sort((a, b) => a - b).join(', ');
+  }
+
+  // The groups the "Show" menu offers: each is a Set of talkgroup numbers.
+  function problemSets(rows) {
+    const out = { noAlpha: new Set(), noTag: new Set(), noCategory: new Set(), duplicate: new Set(), ignored: new Set(), encrypted: new Set() };
+    const byName = new Map();
+    for (const r of rows) {
+      const n = Number(r.number);
+      if (!String(r.alphaTag == null ? '' : r.alphaTag).trim()) out.noAlpha.add(n);
+      if (!String(r.tag == null ? '' : r.tag).trim()) out.noTag.add(n);
+      if (!String(r.category == null ? '' : r.category).trim()) out.noCategory.add(n);
+      if (r.ignore) out.ignored.add(n);
+      if (isEncrypted(r.mode)) out.encrypted.add(n);
+      const key = String(r.alphaTag == null ? '' : r.alphaTag).trim().toLowerCase();
+      if (key) { if (!byName.has(key)) byName.set(key, []); byName.get(key).push(n); }
+    }
+    for (const list of byName.values()) if (list.length > 1) list.forEach((n) => out.duplicate.add(n));
+    return out;
+  }
+
+  // 20261230-104501, for backup file names (local time).
+  function stamp(d) {
+    const p = (v, w = 2) => String(v).padStart(w, '0');
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  }
+
   const api = { FIELDS, defaults, detectSeparator, parseDelimited, parseTalkgroupCsv, diffTalkgroups,
-    mergeTalkgroups, talkgroupsToCsv, normalizeUnit, parseUnitLines, unitsToText, serviceOf, hex };
+    mergeTalkgroups, talkgroupsToCsv, normalizeUnit, parseUnitLines, unitsToText, serviceOf, hex,
+    isEncrypted, idList, problemSets, stamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TGLogic = api;
 })(typeof self !== 'undefined' ? self : this);

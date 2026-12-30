@@ -28,8 +28,32 @@
   <section id="tab-talkgroups" class="panel">
     <div class="bar">
       <input id="tg-filter" type="search" placeholder="Filter by number, name, tag, category" aria-label="Filter talkgroups">
+      <select id="tg-problem" aria-label="Show"></select>
+      <select id="tg-sort" class="phone-only" aria-label="Sort by">
+        <option value="number:1">Sort: TG number, low to high</option>
+        <option value="number:-1">Sort: TG number, high to low</option>
+        <option value="alphaTag:1">Sort: alpha tag, A to Z</option>
+        <option value="alphaTag:-1">Sort: alpha tag, Z to A</option>
+        <option value="tag:1">Sort: tag</option>
+        <option value="category:1">Sort: category</option>
+        <option value="ignore:-1">Sort: ignored first</option>
+      </select>
       <label class="inline"><input id="tg-changed" type="checkbox"> Unsaved only</label>
+      <label class="inline"><input id="tg-selall" type="checkbox"> <span id="tg-selall-text">Select all matching</span></label>
       <span id="tg-count" class="note"></span>
+    </div>
+    <div id="bulk" class="bar bulk" hidden>
+      <strong id="bulk-n"></strong>
+      <button id="bulk-copy" class="ghost" title="Copy the selected talkgroup numbers as a list, e.g. 4364, 4294, 4290">Copy IDs</button>
+      <input id="bulk-tag" type="text" placeholder="Set tag" aria-label="Tag for the selected talkgroups">
+      <input id="bulk-cat" type="text" placeholder="Set category" aria-label="Category for the selected talkgroups">
+      <select id="bulk-ignore" aria-label="Ignore for the selected talkgroups">
+        <option value="">Ignore: no change</option>
+        <option value="on">Ignore them</option>
+        <option value="off">Stop ignoring them</option>
+      </select>
+      <button id="bulk-stage">Stage for selected</button>
+      <button id="bulk-clear" class="ghost">Clear selection</button>
     </div>
     <div class="scroll"><table id="tg-table"></table></div>
     <p id="tg-more" class="muted" hidden></p>
