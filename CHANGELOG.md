@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1]
+
+- **Store screenshots.** New screenshots that show the 0.3.0 features (selecting rows, Copy IDs, bulk edit). They use made-up data. No change to the editor itself.
+
 ## [0.3.0]
 
 - **Select and copy.** Each talkgroup row has a tick box, and there is a *Select all matching* box that follows the filters. **Copy IDs** puts the selected numbers on the clipboard as a sorted list (`4290, 4294, 4364`). It also works on a recorder page served over plain http.

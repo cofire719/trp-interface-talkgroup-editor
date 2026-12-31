@@ -1,7 +1,7 @@
 {
   "id": "talkgroup-editor",
   "name": "Talkgroup and Unit Editor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Edit talkgroups and radio names in the browser: inline edits, CSV import with a diff, and a queue of talkgroups heard that are not in your file.",
   "api": 1,
   "license": "MIT",
